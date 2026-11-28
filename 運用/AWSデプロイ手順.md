@@ -6,15 +6,15 @@
 
 ```text
 Mac（作業する場所）
- ├─ AWS CLI   … AWSを操作するコマンド。ログインに使う
+ ├─ AWS CLI   … AWSを操作するコマンド。接続の設定と確認に使う
  ├─ Terraform … 「AWSに何を作るか」を書いたファイル（infra/terraform/）を読み、その通りに作る
  └─ Claude    … Terraformのファイルを書き、planの結果と費用を説明して、applyを実行する
         │ インターネット
         ▼
 AWS（Amazonのクラウド）
- ├─ 画面（React）          → S3 + CloudFront（予定）
- ├─ サーバー（Spring Boot） → EC2 または ECS（予定）
- └─ DB（PostgreSQL）        → EC2上のDocker または RDS（予定）
+ └─ VPC（専用のネットワーク）
+     └─ EC2 1台 … 画面（React）とサーバー（Spring Boot）を同じサーバーに置く（作成済みの範囲は5章）
+     └─ RDS     … DB（PostgreSQL）。次の段階で追加する（予定）
 ```
 
 ## 2. 用語
@@ -28,8 +28,8 @@ Amazonが貸し出しているサーバー・DB・ストレージなど。使っ
 | リージョン | データセンターのある地域。このプロジェクトは `ap-northeast-1`（東京） |
 | ルートユーザー | アカウント作成時のメールアドレスでログインする最上位のユーザー。何でもできるため、初期設定以外では使わない |
 | IAM | 「誰が・何をしてよいか」を管理する仕組み |
-| IAM Identity Center | 普段使うユーザーを作り、期限付きの鍵でログインさせる仕組み。このプロジェクトではこれを使う |
-| アクセスキー | 期限のない鍵。漏れると第三者に使われ高額請求の原因になるため、このプロジェクトでは作らない |
+| IAMユーザー | 普段の作業に使うユーザー。ルートユーザーの代わりに使う |
+| アクセスキー | IAMユーザーに発行する、期限のない鍵。毎回のログインは不要だが、漏れると第三者に使われ高額請求の原因になる。このプロジェクトではこれでAWS CLIとTerraformを接続する |
 | MFA | スマートフォンのアプリなどを使う二段階認証 |
 
 ### IaC（Infrastructure as Code）
@@ -55,7 +55,7 @@ IaCの代表的なツール。`.tf` ファイルに「欲しい状態」を書�
 
 planの記号の読み方: `+` 作成、`~` 変更、`-` 削除、`-/+` 置き換え（いったん削除して作り直す。DBなら中身が消える）。
 
-**state**: Terraformは自分が作った物を `terraform.tfstate` に記録する。中にパスワードなどが平文で入ることがあるため、**Gitにコミットしない・表示しない**（`.gitignore` で除外済み）。今はMac上に保存し、実際のリソースを作る段階でS3への保存に切り替える。
+**state**: Terraformは自分が作った物を `terraform.tfstate` に記録する。中にパスワードなどが平文で入ることがあるため、**Gitにコミットしない・表示しない**（`.gitignore` で除外済み）。当面はMac上（`infra/terraform/` 配下）に保存する。このファイルが消えると、作った物をTerraformで管理・削除できなくなるため消さない。S3への保存への切り替えは、こうくんに確認してから行う。
 
 ## 3. 認証の設定（初回のみ）
 
@@ -68,10 +68,9 @@ planの記号の読み方: `+` 作成、`~` 変更、`-` 削除、`-/+` 置き�
 
 ### 3-2. 普段使うユーザーの作成（ブラウザ）
 
-1. 「IAM Identity Center」を有効にする（リージョンは東京）。
-2. ユーザーを1人作成し、AWSアカウントに許可セットを割り当てる。学習中は `AdministratorAccess`、慣れたら必要な権限に絞る。
-3. 届いた招待メールから、パスワードとMFAを設定する。
-4. Identity Centerの画面に表示される「AWS access portal URL」（`https://xxxx.awsapps.com/start` の形）を控える。
+1. 「IAM」→「ユーザー」でユーザーを1人作成し、権限を付ける。学習中は `AdministratorAccess`、慣れたら必要な権限に絞る。
+2. そのユーザーの「セキュリティ認証情報」でMFAを設定する。
+3. 同じ画面で「アクセスキーを作成」を選ぶ（用途は「CLI」）。Secret Access Keyは作成時にしか表示されないため、3-4の設定が終わるまで画面を閉じない。**キーの値をチャットに貼ったり、ファイルに書いてGitに入れたりしない。**
 
 以降はブラウザの管理画面を使わず、コマンドで操作する。
 
@@ -85,30 +84,33 @@ aws --version
 terraform -version
 ```
 
-### 3-4. AWS CLIのログイン設定（ターミナル）
+### 3-4. AWS CLIの接続設定（ターミナル）
 
 ```sh
-aws configure sso
+aws configure --profile taskmanager
 ```
 
 | 質問 | 入力する値 |
 |---|---|
-| SSO session name | `taskmanager` |
-| SSO start URL | 3-2で控えたURL |
-| SSO region | `ap-northeast-1` |
-| SSO registration scopes | そのままEnter |
-| （ブラウザが開く） | 承認する |
-| CLI default client Region | `ap-northeast-1` |
-| CLI default output format | `json` |
-| Profile name | `taskmanager` |
+| AWS Access Key ID | 3-2で作成したアクセスキーID |
+| AWS Secret Access Key | 3-2で作成したシークレットアクセスキー |
+| Default region name | `ap-northeast-1` |
+| Default output format | `json` |
 
-設定は `~/.aws/config` に、ログイン中の一時的な鍵は `~/.aws/sso/cache/` に保存される。**これらのファイルの中身をClaudeに読ませたり、チャットに貼ったりしない**（Claude Codeの設定で読み取りを禁止している）。
+`--profile taskmanager` を付けて、このプロジェクト専用の名前（プロファイル）で保存する。Terraformはこの名前の設定だけを使うため、他のAWSアカウントの鍵を誤って使う事故を防げる。
+
+鍵とリージョンなどの設定は、ホームフォルダの `.aws` フォルダに保存される。**これらのファイルの中身をClaudeに読ませたり、チャットに貼ったりしない**（Claude Codeの設定で読み取りを禁止している）。
+
+鍵を守るため、次を習慣にする。
+
+- 漏れた疑いがあれば、すぐにIAMの画面でキーを無効化・削除し、新しいキーを作る。
+- 定期的に新しいキーを作り、古いキーを削除する（ローテーション）。
+- 予算アラート（3-1）を必ず設定しておく。
 
 ## 4. 毎回の作業
 
 ```sh
-aws sso login --profile taskmanager                  # ブラウザで承認する。数時間で期限が切れる
-aws sts get-caller-identity --profile taskmanager    # ログイン先のアカウントIDを確認する
+aws sts get-caller-identity --profile taskmanager    # 接続先のアカウントIDとユーザーを確認する（ログイン操作は不要）
 cd infra/terraform
 terraform init       # 初回とプラグイン更新時
 terraform plan       # 計画を確認する
@@ -116,16 +118,58 @@ terraform apply      # 作る（Claudeが実行する場合はplanの内容と�
 terraform destroy    # 使い終わったら消す
 ```
 
-ひな形（`infra/terraform/`）は、ログイン中のアカウントIDとリージョンを読み取るだけで、リソースは作らない。`terraform plan` の結果に `account_id` が表示され、作成予定のリソースが0件なら、ログインとTerraformの接続設定は完了。
+`terraform plan` が成功し、結果に `account_id` が表示されれば、Terraformの接続設定は完了。
 
-ログインの期限が切れると `Token has expired` などのエラーになる。`aws sso login --profile taskmanager` をやり直す。
+`InvalidClientTokenId` などのエラーになる場合は、キーの入力間違いか、キーが無効化・削除されている。IAMの画面でキーの状態を確かめ、`aws configure --profile taskmanager` で入力し直す。
 
 ## 5. 構成の段階と費用の注意
 
 | 段階 | 構成 | 特徴 |
 |---|---|---|
-| ステップ1（学習向け） | EC2を1台作り、DB・バックエンド・画面をそこで動かす | 構成が単純で安い。OSの更新などは自分で行う |
-| ステップ2（本格的） | 画面: S3 + CloudFront ／ サーバー: ECS Fargate ／ DB: RDS | 実務でよく使われる構成。ALB・RDS・NAT Gatewayは使っていなくても毎月料金がかかる |
+| ステップ1（学習向け） | EC2を1台作り、バックエンドと画面をそこで動かす。DBはRDS | 構成が単純。OSの更新などは自分で行う。RDSは使っていなくても毎月料金がかかる |
+| ステップ2（本格的） | 画面: S3 + CloudFront ／ サーバー: ECS Fargate ／ DB: RDS | 実務でよく使われる構成。ALB・NAT Gatewayは使っていなくても毎月料金がかかる |
+
+### ステップ1の進め方
+
+一度に全部作らず、1段ずつ作って動作を確認してから次へ進む。
+
+| 段 | 作る物 | 確認すること | 状態 |
+|---|---|---|---|
+| 1 | VPC・サブネット・セキュリティグループ（受信は自分のPCのグローバルIPからのHTTP 80だけ。IPは `infra/terraform/terraform.tfvars` に `allowed_cidr = "x.x.x.x/32"` の形で書き、Gitに入れない）・EC2 1台（Amazon Linux 2023、t3.micro）・Session Manager用のIAMロール | EC2が起動し、Session Managerで接続できる | Terraform作成済み |
+| 2 | RDS（PostgreSQL） | EC2からRDSに接続できる | 未着手 |
+| 3 | アプリの配置（画面とサーバーをEC2に置く） | ブラウザからパブリックIPで画面を開き、タスクを保存できる | 未着手 |
+
+画面はS3 + CloudFrontに置く方法もあるが、ステップ1では構成を単純にするため、EC2に画面とサーバーを同居させる。
+
+### 段3でEC2に入れる物（予定）
+
+バージョンは[技術構成書](../技術構成書.md)の「バージョン」と、その正本（`backend/build.gradle`・`frontend/package.json`）に合わせる。ここには番号を書き写さない。
+
+| 対象 | EC2に入れる物 | ビルドする場所 | 方針 |
+|---|---|---|---|
+| バックエンド（Spring Boot） | Java 25の実行環境（Amazon Corretto 25のheadless版を `dnf` で入れる予定） | Mac（`./gradlew bootJar` でJARを作り、EC2へ送る） | `build.gradle` のJavaツールチェーンと同じメジャー版にする。動作確認済みのJDKは別の配布元のため、導入時にパッケージの有無とパッチ版を確認する。systemdで常駐させ、127.0.0.1:8080で待ち受ける（外には開けない） |
+| フロントエンド（React） | なし（ビルド済みのファイルだけ置く）。配信用にnginx | Mac（`npm run build` で `dist/` を作り、EC2へ送る） | Node.jsとnpmはビルドにだけ使うため、EC2には入れない。nginxが80番で `dist/` を返し、`/api` を127.0.0.1:8080へ転送する |
+
+- Macでビルドするため、ビルドに使うNode.js・npmは技術構成書の検証環境の版にそろえる。
+- EC2へのファイルの送り方（S3経由、Session Manager経由など）は段3の作業で決める。
+- t3.micro（メモリ1GB）でJavaとnginxが動くかは段3で確認し、足りなければスワップの用意かt3.smallへの変更を決める。
+
+サーバーへの接続にはSSHを使わず、Session Managerを使う。鍵の管理が不要で、22番ポートを開けなくてよい。
+
+```sh
+terraform output instance_id                                    # 接続先のインスタンスIDを確認する
+aws ssm describe-instance-information --profile taskmanager     # PingStatusがOnlineなら接続できる状態
+```
+
+実際に接続するには、マネジメントコンソールのEC2画面の「接続」→「Session Manager」を使う。ターミナルから接続する `aws ssm start-session` は、Session Manager pluginの追加インストールが必要で、参照だけの操作ではないため、Claudeは実行前にこうくんへ確認する。
+
+費用の目安（東京・無料枠なし・24時間起動）: t3.micro 約10ドル、ディスク8GB 約0.8ドル、パブリックIPv4 約3.6ドルで、月 約14ドル（約2,100円）。停止中もディスクとIPの料金はかかるため、使わない期間は `terraform destroy` で消す。CPUを使い続けたときの追加料金を防ぐため、CPUクレジットは `standard` にしている。
+
+後の段で決めること:
+
+- t3.microはメモリが1GBのため、アプリを置く段で、スワップを用意するかt3.smallに上げるかを決める。
+- パブリックIPは停止・起動で変わる。固定したくなったらElastic IPを追加する。
+- HTTPSがないため、通信は暗号化されない。公開範囲とHTTPS化はアプリを置く段で決める。
 
 - 作業を終えたら `terraform destroy` で消す習慣をつける。消したデータと発生した料金は戻らない。
 - Terraformで作った物には `ManagedBy = terraform` のタグが付く。タグのない物はTerraform以外で作られた物なので、Terraformでは消さない。

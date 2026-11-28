@@ -18,8 +18,8 @@ Git操作の許可と禁止、Issue・ブランチ・コミット・PR・マー�
 
 ## AWSへのデプロイ
 手順と用語は[AWSデプロイ手順](運用/AWSデプロイ手順.md)にまとめる。
-- AWS上のリソースの作成・変更・削除はTerraformで行う。AWS CLIはログイン（`aws sso login`）とその確認（`aws sts get-caller-identity`）、状態の参照に使い、AWS CLIで直接リソースを作成・変更・削除しない（フックで確認になる）。
-- `infra/terraform/` 配下で、プロファイル `taskmanager` を使う場合に限り、`terraform init` / `fmt` / `validate` / `plan` / `apply` / `destroy` をこうくんの都度の承認なしで実行してよい。実行前に `aws sts get-caller-identity` で、想定したアカウントにログインしていることを確認する。
+- AWS上のリソースの作成・変更・削除はTerraformで行う。AWS CLIは接続の確認（`aws sts get-caller-identity`）と状態の参照に使い、AWS CLIで直接リソースを作成・変更・削除しない（フックで確認になる）。
+- `infra/terraform/` 配下で、プロファイル `taskmanager` を使う場合に限り、`terraform init` / `fmt` / `validate` / `plan` / `apply` / `destroy` をこうくんの都度の承認なしで実行してよい。実行前に `aws sts get-caller-identity` で、想定したアカウントに接続していることを確認する。
 - `apply` の前に `plan` の内容（作成・変更・削除されるもの、置き換え〈replace〉の有無）と月額費用の目安を報告してから実行する。`destroy` や置き換えを含む場合は、消えるデータ（DBの中身、S3のファイルなど）を明記する。削除したデータと発生した料金は戻らない。
 - 次の操作は、内容と理由を示してこうくんに確認してから行う: `-target` の指定、`terraform state rm` / `import` / `force-unlock`、backend（stateの保存先）の変更、IAMユーザーやアクセスキーの作成、Terraform以外で作られたリソースの削除。
 - 認証情報を読まない・表示しない。対象は `~/.aws/` 配下、`*.tfstate`（stateにはパスワードなどが平文で入ることがある）、`AWS_SECRET_ACCESS_KEY` などの環境変数、`terraform output -raw` / `-json`・`terraform show -json`・`terraform state pull`・`terraform console` による秘密の値の表示。`*.tfvars` に秘密を書かない。こうくんにアクセスキーやパスワードをチャットへ貼るよう求めない。

@@ -15,3 +15,19 @@ variable "project" {
   type        = string
   default     = "raisetech-taskmanager"
 }
+
+variable "instance_type" {
+  description = "EC2のインスタンスタイプ（小さく安いものから始める）"
+  type        = string
+  default     = "t3.micro"
+}
+
+variable "allowed_cidr" {
+  description = "HTTP(80)を許可する接続元。こうくんのWi-FiのグローバルIPを x.x.x.x/32 の形で terraform.tfvars に書く（Gitに入れない）"
+  type        = string
+
+  validation {
+    condition     = can(cidrhost(var.allowed_cidr, 0)) && endswith(var.allowed_cidr, "/32")
+    error_message = "allowed_cidr は 1台だけを表す x.x.x.x/32 の形で指定してください。"
+  }
+}
