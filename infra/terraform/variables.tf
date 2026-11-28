@@ -31,3 +31,9 @@ variable "allowed_cidr" {
     error_message = "allowed_cidr は 1台だけを表す x.x.x.x/32 の形で指定してください。"
   }
 }
+
+variable "db_instance_class" {
+  description = "RDSのインスタンスクラス（小さく安いものから始める）"
+  type        = string
+  default     = "db.t4g.micro"
+}

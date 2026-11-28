@@ -71,7 +71,7 @@ VitestとTesting Libraryによる自動テストは架空のレスポンスを�
 | `src/types.ts` | APIレスポンスと条件のTypeScript型 |
 | `vite.config.ts` | 開発サーバー・API転送・テスト設定 |
 
-全体のデータの往復と技術の役割は[学習メモ](../学習メモ.md)、フロントの設計意図は[実装のポイント](実装のポイント.md)で解説しています。使用技術の公式資料：[Vite](https://vite.dev/guide/)、[Tailwind CSS](https://tailwindcss.com/docs/installation/using-vite)、[React Router](https://reactrouter.com/start/declarative/installation)、[Vitest](https://vitest.dev/guide/)。
+全体のデータの往復と技術の役割は[アプリ全体の仕組み](../学習メモ/アプリ全体の仕組み.md)、フロントの設計意図は[実装のポイント](実装のポイント.md)で解説しています。使用技術の公式資料：[Vite](https://vite.dev/guide/)、[Tailwind CSS](https://tailwindcss.com/docs/installation/using-vite)、[React Router](https://reactrouter.com/start/declarative/installation)、[Vitest](https://vitest.dev/guide/)。
 
 ## デモに合わせた画面修正
 
