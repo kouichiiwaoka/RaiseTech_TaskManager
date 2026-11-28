@@ -17,3 +17,13 @@ output "public_ip" {
   description = "EC2のパブリックIP（作り直したり停止・起動したりすると変わる）"
   value       = aws_instance.app.public_ip
 }
+
+output "db_endpoint" {
+  description = "RDSの接続先ホスト名（VPC内ではプライベートIPに解決される）"
+  value       = aws_db_instance.main.address
+}
+
+output "db_secret_arn" {
+  description = "RDSのマスターパスワードが入ったシークレットのARN（値そのものではない）"
+  value       = aws_db_instance.main.master_user_secret[0].secret_arn
+}

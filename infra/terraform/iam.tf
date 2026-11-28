@@ -25,3 +25,17 @@ resource "aws_iam_instance_profile" "app" {
   name = "${var.project}-app-profile"
   role = aws_iam_role.app.name
 }
+
+# EC2から、RDSのマスターパスワードが入ったシークレット1つだけを読めるようにする（接続確認とアプリの接続に使う）
+data "aws_iam_policy_document" "read_db_secret" {
+  statement {
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_db_instance.main.master_user_secret[0].secret_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "read_db_secret" {
+  name   = "read-db-secret"
+  role   = aws_iam_role.app.id
+  policy = data.aws_iam_policy_document.read_db_secret.json
+}

@@ -14,7 +14,7 @@ Mac（作業する場所）
 AWS（Amazonのクラウド）
  └─ VPC（専用のネットワーク）
      └─ EC2 1台 … 画面（React）とサーバー（Spring Boot）を同じサーバーに置く（作成済みの範囲は5章）
-     └─ RDS     … DB（PostgreSQL）。次の段階で追加する（予定）
+     └─ RDS     … DB（PostgreSQL 17）。プライベートサブネットに置き、EC2からだけ接続できる（5章の段2）
 ```
 
 ## 2. 用語
@@ -136,8 +136,29 @@ terraform destroy    # 使い終わったら消す
 | 段 | 作る物 | 確認すること | 状態 |
 |---|---|---|---|
 | 1 | VPC・サブネット・セキュリティグループ（受信は自分のPCのグローバルIPからのHTTP 80だけ。IPは `infra/terraform/terraform.tfvars` に `allowed_cidr = "x.x.x.x/32"` の形で書き、Gitに入れない）・EC2 1台（Amazon Linux 2023、t3.micro）・Session Manager用のIAMロール | EC2が起動し、Session Managerで接続できる | Terraform作成済み |
-| 2 | RDS（PostgreSQL） | EC2からRDSに接続できる | 未着手 |
+| 2 | プライベートサブネット2つ（1a・1c、インターネットへの経路なし）・DB用セキュリティグループ（受信はEC2のセキュリティグループからの5432だけ、送信ルールなし）・RDS for PostgreSQL 17（db.t4g.micro、20GB gp3、暗号化、パブリックアクセスなし）・EC2がDBのシークレットを読む権限 | EC2からRDSにSSL（証明書検証あり）で接続できる。Macからは接続できない | Terraform作成済み |
 | 3 | アプリの配置（画面とサーバーをEC2に置く） | ブラウザからパブリックIPで画面を開き、タスクを保存できる | 未着手 |
+
+### 段2のRDS
+
+- DB名とユーザー名は `taskmanager`（`backend/src/main/resources/application.properties` の既定に合わせる）。
+- マスターパスワードはRDSが作り、Secrets Managerで管理する。`*.tfvars` にも state にも入らない。EC2のIAMロールは、このシークレット1つだけを読める。
+- 接続できるのは、EC2のセキュリティグループが付いたサーバーからだけ。IPアドレスでは許可していない。接続先のホスト名はVPCの外でもプライベートIPに解決されるが、インターネットからは届かない。
+- SSLなしの接続はRDSが拒否する。証明書を検証して接続するには、RDSのCA証明書（`https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem`）を使い、`sslmode=verify-full` を指定する。
+
+EC2から接続を確認する手順（Session Managerで入ったサーバー上で実行する。パスワードは画面に出さない）:
+
+```sh
+sudo dnf install -y postgresql17
+curl -sfo /tmp/rds-ca.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+export PGPASSWORD=$(aws secretsmanager get-secret-value --region ap-northeast-1 \
+  --secret-id <terraform output db_secret_arn の値> --query SecretString --output text \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["password"])')
+psql "host=<terraform output db_endpoint の値> dbname=taskmanager user=taskmanager sslmode=verify-full sslrootcert=/tmp/rds-ca.pem" -c 'select version();'
+unset PGPASSWORD
+```
+
+費用の目安（東京・無料枠なし・24時間起動）: db.t4g.micro 約18.7ドル、ストレージ20GB 約2.8ドル、Secrets Manager 0.4ドルで、月 約22ドル（約3,300円）。バックアップはDBの容量分まで追加料金なし。RDSは停止してもストレージ料金がかかり、7日後に自動で起動するため、使わない期間は `terraform destroy` で消す。destroy時は最終スナップショットを取らない設定のため、DBの中身は戻らない。
 
 画面はS3 + CloudFrontに置く方法もあるが、ステップ1では構成を単純にするため、EC2に画面とサーバーを同居させる。
 
