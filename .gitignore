@@ -22,3 +22,6 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 *.tfplan
+# terraform plan -out=tfplan で作る計画ファイル（拡張子なし）。秘密の値が平文で入ることがある
+infra/terraform/tfplan
+terraform.tfvars
