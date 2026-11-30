@@ -6,19 +6,27 @@ data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
+# デプロイ用のSSH公開鍵。scpはSession Managerの中を通す（scripts/deploy/deploy.sh）。
+# 鍵を変えるとEC2は作り直しになる。
+resource "aws_key_pair" "app" {
+  key_name   = "${var.project}-app"
+  public_key = file(pathexpand(var.ssh_public_key_path))
+}
+
 resource "aws_instance" "app" {
   ami                    = data.aws_ssm_parameter.al2023.value
   instance_type          = var.instance_type
+  key_name               = aws_key_pair.app.key_name
   subnet_id              = aws_subnet.public_a.id
   vpc_security_group_ids = [aws_security_group.app.id]
   iam_instance_profile   = aws_iam_instance_profile.app.name
 
-  # 初回起動時だけ実行するスクリプト。80番で初期画面を返すnginxを入れて起動する
-  user_data = <<-EOF
-    #!/bin/bash
-    dnf install -y nginx
-    systemctl enable --now nginx
-  EOF
+  # 初回起動時だけ実行するスクリプト。nginxとJava（Amazon Corretto 25）を入れる。
+  # Javaの導入手順の正本は scripts/ec2/install-java.sh（テンプレートに埋め込んでEC2へ渡す）。
+  # 変更すると既存のEC2は停止→起動になり（パブリックIPが変わる）、user_dataは再実行されない。
+  user_data = templatefile("${path.module}/../../scripts/ec2/user-data.sh.tftpl", {
+    install_java = file("${path.module}/../../scripts/ec2/install-java.sh")
+  })
 
   # インスタンス情報の取得にトークンを必須にする（IMDSv2。古い方式を使った攻撃を防ぐ）
   metadata_options {

@@ -40,6 +40,8 @@ flowchart LR
 
 Reactの画面処理はブラウザで動きます。Viteは開発用のファイル配信とAPI転送を担当します。検索時のデータの往復と各技術の役割は[アプリ全体の仕組み](学習メモ/アプリ全体の仕組み.md)で図解しています。
 
+公開環境はAWS（EC2 1台に画面とサーバー、DBはRDS）で、Terraformで構築します。構成の概要は[技術構成書](技術構成書.md)の「公開環境（AWS）の構成」、構築と配置の手順は[AWSデプロイ手順](運用/AWSデプロイ手順.md)を参照してください。
+
 ## 必要な環境
 
 - Java 25：この環境で確認したJDKは25.0.5+8
@@ -166,7 +168,10 @@ DB_HOST=127.0.0.1 DB_PORT=5432 GRADLE_USER_HOME=/private/tmp/taskmanager-gradle 
 ├── frontend/       React画面、APIクライアント、フロントエンドのテスト
 ├── backend/        Spring Boot、DBマイグレーション、HTTP統合テスト
 ├── prototype/      合意済み画面の確認用デモ
-├── scripts/        ローカルDBの初期設定
+├── scripts/        ローカルDBの初期設定と、AWSへの配置用スクリプト
+│   ├── deploy/     Macで実行する配置スクリプト（ビルドしてEC2へ送る）
+│   └── ec2/        EC2上で実行する準備・配置スクリプト（Java・nginx・常駐設定）
+├── infra/terraform/ AWSの構成（Terraformのコード）
 ├── .claude/        Claude Codeの設定・フック・スキル（.claude/skills/配下がスキルの正本）
 ├── compose.yaml    PostgreSQLのローカル実行設定
 └── *.md            要件・設計・受入条件・開発ルール
