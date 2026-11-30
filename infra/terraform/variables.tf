@@ -32,6 +32,12 @@ variable "allowed_cidr" {
   }
 }
 
+variable "ssh_public_key_path" {
+  description = "EC2に登録するSSHの公開鍵（Macで作成。SSHはSession Manager経由で使い、22番は開けない）。plan/applyするMacにこのファイルが必要"
+  type        = string
+  default     = "~/.ssh/taskmanager_ec2.pub"
+}
+
 variable "db_instance_class" {
   description = "RDSのインスタンスクラス（小さく安いものから始める）"
   type        = string

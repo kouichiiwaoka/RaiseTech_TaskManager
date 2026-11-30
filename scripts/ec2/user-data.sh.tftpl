@@ -1,0 +1,16 @@
+#!/bin/bash
+# EC2の初回起動時に1回だけ実行される（Terraformの user_data。infra/terraform/ec2.tf から読み込む）。
+# 1. 画面を配るnginxを入れて起動する
+# 2. Javaの導入スクリプト（正本は scripts/ec2/install-java.sh）を
+#    /usr/local/sbin/install-java.sh に置いて実行する（後から手動で再実行もできる）
+# 実行結果は EC2上の /var/log/cloud-init-output.log で確認する。
+set -euo pipefail
+
+dnf install -y nginx
+systemctl enable --now nginx
+
+cat > /usr/local/sbin/install-java.sh <<'INSTALL_JAVA_EOF'
+${install_java}
+INSTALL_JAVA_EOF
+chmod 0755 /usr/local/sbin/install-java.sh
+bash /usr/local/sbin/install-java.sh

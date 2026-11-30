@@ -137,7 +137,7 @@ terraform destroy    # 使い終わったら消す
 |---|---|---|---|
 | 1 | VPC・サブネット・セキュリティグループ（受信は自分のPCのグローバルIPからのHTTP 80だけ。IPは `infra/terraform/terraform.tfvars` に `allowed_cidr = "x.x.x.x/32"` の形で書き、Gitに入れない）・EC2 1台（Amazon Linux 2023、t3.micro）・Session Manager用のIAMロール | EC2が起動し、Session Managerで接続できる | Terraform作成済み |
 | 2 | プライベートサブネット2つ（1a・1c、インターネットへの経路なし）・DB用セキュリティグループ（受信はEC2のセキュリティグループからの5432だけ、送信ルールなし）・RDS for PostgreSQL 17（db.t4g.micro、20GB gp3、暗号化、パブリックアクセスなし）・EC2がDBのシークレットを読む権限 | EC2からRDSにSSL（証明書検証あり）で接続できる。Macからは接続できない | Terraform作成済み |
-| 3 | アプリの配置（画面とサーバーをEC2に置く） | ブラウザからパブリックIPで画面を開き、タスクを保存できる | 未着手 |
+| 3 | アプリの配置（画面とサーバーをEC2に置く） | ブラウザからパブリックIPで画面を開き、タスクを保存できる | 配置済み（APIでの保存を確認。ブラウザでの操作確認は未了） |
 
 ### 段2のRDS
 
@@ -162,20 +162,46 @@ unset PGPASSWORD
 
 画面はS3 + CloudFrontに置く方法もあるが、ステップ1では構成を単純にするため、EC2に画面とサーバーを同居させる。
 
-### 段3でEC2に入れる物（予定）
+### 段3でEC2に入れる物
 
 バージョンは[技術構成書](../技術構成書.md)の「バージョン」と、その正本（`backend/build.gradle`・`frontend/package.json`）に合わせる。ここには番号を書き写さない。
 
 | 対象 | EC2に入れる物 | ビルドする場所 | 方針 |
 |---|---|---|---|
-| バックエンド（Spring Boot） | Java 25の実行環境（Amazon Corretto 25のheadless版を `dnf` で入れる予定） | Mac（`./gradlew bootJar` でJARを作り、EC2へ送る） | `build.gradle` のJavaツールチェーンと同じメジャー版にする。動作確認済みのJDKは別の配布元のため、導入時にパッケージの有無とパッチ版を確認する。systemdで常駐させ、127.0.0.1:8080で待ち受ける（外には開けない） |
-| フロントエンド（React） | なし（ビルド済みのファイルだけ置く）。配信用にnginx | Mac（`npm run build` で `dist/` を作り、EC2へ送る） | Node.jsとnpmはビルドにだけ使うため、EC2には入れない。nginxが80番で `dist/` を返し、`/api` を127.0.0.1:8080へ転送する |
+| バックエンド（Spring Boot） | Java 25の実行環境（Amazon Corretto 25のheadless版。EC2作成時に `user_data` から `scripts/ec2/install-java.sh` を実行して `dnf` で入れる） | Mac（`./gradlew bootJar` でJARを作り、EC2へ送る） | `build.gradle` のJavaツールチェーンと同じメジャー版にする。動作確認済みのJDKは別の配布元のため、導入時にパッケージの有無とパッチ版を確認する。systemdで常駐させ、127.0.0.1:8080で待ち受ける（外には開けない） |
+| フロントエンド（React） | なし（ビルド済みのファイルだけ置く）。配信用にnginx（EC2作成時に `user_data` で入れる） | Mac（`npm run build` で `dist/` を作り、EC2へ送る） | Node.jsとnpmはビルドにだけ使うため、EC2には入れない。nginxが80番で `dist/` を返し、`/api` を127.0.0.1:8080へ転送する |
 
 - Macでビルドするため、ビルドに使うNode.js・npmは技術構成書の検証環境の版にそろえる。
-- EC2へのファイルの送り方（S3経由、Session Manager経由など）は段3の作業で決める。
-- t3.micro（メモリ1GB）でJavaとnginxが動くかは段3で確認し、足りなければスワップの用意かt3.smallへの変更を決める。
+- `user_data` はEC2の初回起動時に1回だけ実行される。結果はEC2上の `/var/log/cloud-init-output.log` で確認する。`user_data` を変更すると既存のEC2は停止→起動になり（パブリックIPが変わる）、再実行はされない。既存のEC2に入れ直すときは `sudo bash /usr/local/sbin/install-java.sh` を実行するか、EC2を作り直す。
+- t3.micro（メモリ1GB）で動かすため、`setup-backend.sh` が1GBのスワップを作り、Javaの使うメモリに上限を付ける。
+- アプリからRDSへの接続はSSLで暗号化されるが、証明書の検証はしていない（JDBCの既定 `sslmode=prefer`）。検証まで行うかは後で決める。
 
-サーバーへの接続にはSSHを使わず、Session Managerを使う。鍵の管理が不要で、22番ポートを開けなくてよい。
+### 段3のアプリの配置
+
+Macでビルドし、SSHをSession Managerの中に通してscpでEC2へ送る。22番ポートは開けない。
+
+| ファイル | 実行する場所 | 役割 |
+|---|---|---|
+| `scripts/deploy/deploy.sh` | Mac（リポジトリのルート） | jarと `dist/` をビルドし、EC2へ送って次の2つを実行する |
+| `scripts/ec2/setup-backend.sh` | EC2 | スワップの用意、専用ユーザーの作成、jarの配置、systemdでの常駐。DBのパスワードは起動のたびにSecrets Managerから取得し、環境変数でだけ渡す |
+| `scripts/ec2/install-frontend.sh` | EC2 | nginxの設定と `dist/` の配置 |
+
+初めて使う前の準備（Macで1回だけ）:
+
+- `brew install --cask session-manager-plugin`（Macのパスワードを聞かれるため、こうくんがターミナルで実行する）
+- SSHの鍵 `~/.ssh/taskmanager_ec2` を作る（`ssh-keygen -t ed25519 -f ~/.ssh/taskmanager_ec2`）。公開鍵はTerraformがEC2に登録するため、plan・applyするMacにこのファイルが必要。鍵を変えるとEC2は作り直しになる。
+
+配置する（EC2の作り直し後も同じ。cloud-initの完了を待ってから送る）:
+
+```sh
+bash scripts/deploy/deploy.sh
+```
+
+- backendのテストはローカルのDBが必要なため、配置の前に別途実行する。
+- 接続先の確認には `~/.ssh/taskmanager_known_hosts` を使う。宛先はインスタンスIDなので、EC2を作り直しても古い行と衝突しない（古い行は残っていてよい）。
+- `dist/` は前回のファイルを消さずに上書きするため、古いファイルが残る（動作に影響はない）。
+
+サーバーに入って操作するときは、Session Managerを使う。
 
 ```sh
 terraform output instance_id                                    # 接続先のインスタンスIDを確認する
@@ -188,7 +214,6 @@ aws ssm describe-instance-information --profile taskmanager     # PingStatusがO
 
 後の段で決めること:
 
-- t3.microはメモリが1GBのため、アプリを置く段で、スワップを用意するかt3.smallに上げるかを決める。
 - パブリックIPは停止・起動で変わる。固定したくなったらElastic IPを追加する。
 - HTTPSがないため、通信は暗号化されない。公開範囲とHTTPS化はアプリを置く段で決める。
 
