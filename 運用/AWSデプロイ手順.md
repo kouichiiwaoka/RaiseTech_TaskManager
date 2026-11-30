@@ -137,7 +137,7 @@ terraform destroy    # 使い終わったら消す
 |---|---|---|---|
 | 1 | VPC・サブネット・セキュリティグループ（受信は自分のPCのグローバルIPからのHTTP 80だけ。IPは `infra/terraform/terraform.tfvars` に `allowed_cidr = "x.x.x.x/32"` の形で書き、Gitに入れない）・EC2 1台（Amazon Linux 2023、t3.micro）・Session Manager用のIAMロール | EC2が起動し、Session Managerで接続できる | Terraform作成済み |
 | 2 | プライベートサブネット2つ（1a・1c、インターネットへの経路なし）・DB用セキュリティグループ（受信はEC2のセキュリティグループからの5432だけ、送信ルールなし）・RDS for PostgreSQL 17（db.t4g.micro、20GB gp3、暗号化、パブリックアクセスなし）・EC2がDBのシークレットを読む権限 | EC2からRDSにSSL（証明書検証あり）で接続できる。Macからは接続できない | Terraform作成済み |
-| 3 | アプリの配置（画面とサーバーをEC2に置く） | ブラウザからパブリックIPで画面を開き、タスクを保存できる | 配置済み（APIでの保存を確認。ブラウザでの操作確認は未了） |
+| 3 | アプリの配置（画面とサーバーをEC2に置く） | ブラウザからパブリックIPで画面を開き、タスクを保存できる | 確認済み（API・ブラウザでの操作を確認。確認後に destroy 済み） |
 
 ### 段2のRDS
 

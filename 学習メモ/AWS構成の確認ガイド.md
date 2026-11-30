@@ -10,6 +10,10 @@ Terraformのファイルは[infra/terraform/](../infra/terraform/)にありま�
 
 ## 1. 全体の図
 
+![AWS構成図（ステップ1: EC2 + RDS）](図/AWS構成図.drawio.svg)
+
+図の元データは [AWS構成図.drawio](図/AWS構成図.drawio) です。draw.ioで編集したら、同じ内容を `AWS構成図.drawio.svg` に書き出し直します（`.drawio.svg` はdraw.ioで直接開いて編集することもできます）。下は同じ構成を文字で表したものです。
+
 ```text
 インターネット
    │  こうくんのPC（許可した1つのIP）からの HTTP 80 だけ通す
