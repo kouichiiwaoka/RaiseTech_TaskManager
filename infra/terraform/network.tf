@@ -1,6 +1,8 @@
-# ネットワーク: このプロジェクト専用のVPCと、インターネットに出られるパブリックサブネット1つ。
-# ステップ1ではEC2を1台だけ置くので、サブネットは1つで足りる（RDSを追加する段階で、別のAZにサブネットを足す）。
+# ネットワーク: このプロジェクト専用のVPCと、EC2を置くパブリックサブネット1つ、RDSを置くプライベートサブネット2つ。
+# ステップ1ではEC2を1台だけ置くので、パブリックサブネットは1つで足りる。
 
+# 受け入れ: VPC Flow Logs は CloudWatch Logs の料金がかかるため、学習用のステップ1では使わない
+#trivy:ignore:AWS-0178
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true
@@ -15,6 +17,8 @@ resource "aws_internet_gateway" "main" {
   tags = { Name = "${var.project}-igw" }
 }
 
+# 受け入れ: ステップ1は、EC2のパブリックIPで画面を開く構成のため、パブリックIPを自動で付ける
+#trivy:ignore:AWS-0164
 resource "aws_subnet" "public_a" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = "10.0.1.0/24"

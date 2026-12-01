@@ -38,7 +38,10 @@ SCRIPT_DELETE = re.compile(
 SCRIPT_EXEC = re.compile(r"\bsystem\s*\(|\bexec[a-z]*\s*\(|popen|subprocess|child_process|spawn|do shell script|`")
 SCRIPT_ENV = re.compile(r"""['"]([^'"]*/)?\.env['"]""")
 SQL_DESTRUCTIVE = re.compile(r"\b(drop|truncate)\b|\bdelete\s+from\b", re.I)
-SECRET_PATH = re.compile(r"(^|[/~}])\.aws(/|$)|\.tfstate(\.[^/]*)?$|(^|/)crash\.log$")
+# tfvars（接続元IPなど）と計画ファイル（tfplan・*.tfplan。秘密の値が平文で入ることがある）も読まない
+SECRET_PATH = re.compile(
+    r"(^|[/~}])\.aws(/|$)|\.tfstate(\.[^/]*)?$|(^|/)crash\.log$|\.tfvars(\.json)?$|(^|/)tfplan$|\.tfplan$"
+)
 SECRET_TEXT = re.compile(r"\.aws/|\.tfstate|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN")
 SECRET_VAR = re.compile(r"\$\{?AWS_(SECRET_ACCESS_KEY|SESSION_TOKEN)")
 AWS_MUTATING = re.compile(
@@ -312,7 +315,9 @@ class Checker:
             self.check_aws(args)
         if cmd == "terraform":
             self.check_terraform(args)
-        if cmd in {"rm", "rmdir", "unlink", "shred", "srm", "trash", "rimraf"}:
+        if cmd in {"trash", "/usr/bin/trash"}:
+            self.check_trash(args)
+        elif cmd in {"rm", "rmdir", "unlink", "shred", "srm", "rimraf"}:
             self.deny(f"{cmd} によるファイル削除は禁止。不要ファイルは削除せず報告する")
         if cmd in {"npx", "pnpm", "yarn", "bunx"} and any(a in {"rimraf", "del-cli", "trash-cli", "kill-port"} for a in args):
             self.deny("パッケージ実行によるファイル削除・プロセス停止は禁止")
@@ -355,7 +360,7 @@ class Checker:
         if cmd in READERS or INTERPRETER.match(cmd):
             for a in args:
                 if SECRET_PATH.search(a):
-                    self.deny("AWS の認証情報・Terraform の state を読む操作は禁止")
+                    self.deny("AWS の認証情報・Terraform の state・tfvars・計画ファイルを読む操作は禁止")
                 if ENV_FILE.search(a) and not a.endswith(".env.example"):
                     self.deny(".env の内容を読む・表示する操作は禁止")
                 elif ENV_GLOB.search(a) and GLOB_OR_EXPANSION.search(a):
@@ -454,6 +459,33 @@ class Checker:
         elif service == "s3" and op in {"cp", "mv", "rm", "sync", "mb", "rb"} or AWS_MUTATING.match(op):
             self.ask(f"aws {service} {op} は AWS のリソースを直接変更するため確認が必要（変更は Terraform で行う）")
 
+    def check_trash(self, args):
+        """macOS 標準の trash（ゴミ箱へ移動）だけを、こうくんの確認つきで許可する。"""
+        paths = [a for a in args if not a.startswith("-")]
+        if any(a.startswith("-") for a in args):
+            self.deny("trash のオプション指定は禁止（ファイルを1つずつ明示する）")
+            return
+        if not paths:
+            self.deny("trash の対象ファイルが指定されていません")
+            return
+        project = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+        for p in paths:
+            if any(ch in p for ch in "*?[]{}$`~"):
+                self.deny("trash でのワイルドカード・変数・~ の使用は禁止（対象を明示する）")
+                return
+            real = os.path.realpath(p)
+            if real != project and not real.startswith(project + os.sep):
+                self.deny(f"プロジェクト外のファイルは trash できません: {p}")
+                return
+            if real == project:
+                self.deny("プロジェクトフォルダ自体は trash できません")
+                return
+            rel = os.path.relpath(real, project).split(os.sep)
+            if rel[0] in {".git", ".claude"} or ".git" in rel:
+                self.deny(".git・.claude 配下は trash できません")
+                return
+        self.ask("ゴミ箱へ移動します（Finder のゴミ箱から戻せます）。対象: " + ", ".join(paths))
+
     def check_terraform(self, args):
         rest = [a for a in args if not a.startswith("-chdir")]
         sub = next((a for a in rest if not a.startswith("-")), "")
@@ -469,8 +501,8 @@ class Checker:
             self.ask("terraform output -raw / -json は秘密の値を表示するため確認が必要")
         if sub == "init" and any(a.split("=", 1)[0] in {"-migrate-state", "-reconfigure", "-backend-config", "-force-copy"} for a in after):
             self.ask("terraform init による backend（state の保存先）の変更は確認が必要")
-        if sub == "show" and "-json" in after:
-            self.ask("terraform show -json は秘密の値を表示するため確認が必要")
+        if sub == "show" and ("-json" in after or nxt):
+            self.ask("terraform show -json / 計画ファイルの表示は秘密の値を表示するため確認が必要")
 
     # ---------- git ----------
     @staticmethod
@@ -598,7 +630,7 @@ class Checker:
         if not refspecs and not L("--tags"):
             if self.current_branch() in mains:
                 self.deny("main 上での push は禁止")
-            self.ask("push 先ブランチが明示されていません。作業ブランチを明示してください")
+            self.deny("push 先ブランチが明示されていません。git push origin <作業ブランチ名> の形で指定してください")
         if L("--delete") or "d" in short or any(r.startswith(":") for r in refspecs):
             self.ask("リモートブランチ/タグの削除。マージ済み（merge-base --is-ancestor 確認済み）の作業ブランチか確認が必要")
 

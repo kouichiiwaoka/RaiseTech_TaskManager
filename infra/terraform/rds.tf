@@ -9,6 +9,13 @@ resource "aws_db_subnet_group" "main" {
   tags = { Name = "${var.project}-db-subnet" }
 }
 
+# 受け入れ（学習用で、使い終わったら destroy で消す前提のため）:
+#   AWS-0177 削除保護なし、AWS-0077 バックアップ保持1日、AWS-0133 Performance Insights なし
+#   AWS-0176 IAM認証なし（Secrets Manager のパスワードで接続する）
+#trivy:ignore:AWS-0177
+#trivy:ignore:AWS-0077
+#trivy:ignore:AWS-0133
+#trivy:ignore:AWS-0176
 resource "aws_db_instance" "main" {
   # 名前を固定する（変えるとDBが作り直され、中身が消える）
   identifier     = "${var.project}-db"

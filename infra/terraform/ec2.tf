@@ -1,5 +1,5 @@
 # アプリ用サーバー（EC2）1台。ステップ1では、画面（React）とサーバー（Spring Boot）をこの1台に置く。
-# DBは次の段階でRDSを追加する。今回はサーバーが起動し、Session Managerで接続できることまでを確認する。
+# DBは同じVPCのRDS（rds.tf）を使う。アプリの配置は scripts/deploy/deploy.sh で行う。
 
 # Amazon Linux 2023 の最新AMI（AWSが公開しているパラメータから取得する）
 data "aws_ssm_parameter" "al2023" {

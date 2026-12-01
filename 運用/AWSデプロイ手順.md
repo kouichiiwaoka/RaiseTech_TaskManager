@@ -84,6 +84,23 @@ aws --version
 terraform -version
 ```
 
+Terraformの品質チェック（[check-terraform-quality スキル](../.claude/skills/check-terraform-quality/SKILL.md)）に使うツール:
+
+```sh
+brew install tflint trivy
+tflint --version
+trivy --version
+cd infra/terraform
+tflint --init   # AWS用のルール（infra/terraform/.tflint.hcl で版を固定）をGitHubから取得する。初回と版の変更時だけ
+```
+
+| ツール | 役割 |
+|---|---|
+| tflint | Terraformの書き方の誤りと、AWS固有の誤り（存在しないインスタンスタイプなど）を見つける |
+| Trivy | `trivy config` で、セキュリティ上の弱い設定（暗号化なし、公開しすぎなど）を見つける。初回の実行時に、チェックの定義をインターネットから取得する |
+
+AWS用ルールの版は、新しい版が出たら `.tflint.hcl` の `version` を書き換えて `tflint --init` を実行し直す。
+
 ### 3-4. AWS CLIの接続設定（ターミナル）
 
 ```sh
@@ -118,6 +135,8 @@ terraform apply      # 作る（Claudeが実行する場合はplanの内容と�
 terraform destroy    # 使い終わったら消す
 ```
 
+`.tf` を変えたときは、apply の前に check-terraform-quality スキルで書式・文法・差分・Lint・セキュリティ・運用面を確認する。
+
 `terraform plan` が成功し、結果に `account_id` が表示されれば、Terraformの接続設定は完了。
 
 `InvalidClientTokenId` などのエラーになる場合は、キーの入力間違いか、キーが無効化・削除されている。IAMの画面でキーの状態を確かめ、`aws configure --profile taskmanager` で入力し直す。
@@ -137,7 +156,7 @@ terraform destroy    # 使い終わったら消す
 |---|---|---|---|
 | 1 | VPC・サブネット・セキュリティグループ（受信は自分のPCのグローバルIPからのHTTP 80だけ。IPは `infra/terraform/terraform.tfvars` に `allowed_cidr = "x.x.x.x/32"` の形で書き、Gitに入れない）・EC2 1台（Amazon Linux 2023、t3.micro）・Session Manager用のIAMロール | EC2が起動し、Session Managerで接続できる | Terraform作成済み |
 | 2 | プライベートサブネット2つ（1a・1c、インターネットへの経路なし）・DB用セキュリティグループ（受信はEC2のセキュリティグループからの5432だけ、送信ルールなし）・RDS for PostgreSQL 17（db.t4g.micro、20GB gp3、暗号化、パブリックアクセスなし）・EC2がDBのシークレットを読む権限 | EC2からRDSにSSL（証明書検証あり）で接続できる。Macからは接続できない | Terraform作成済み |
-| 3 | アプリの配置（画面とサーバーをEC2に置く） | ブラウザからパブリックIPで画面を開き、タスクを保存できる | 配置済み（APIでの保存を確認。ブラウザでの操作確認は未了） |
+| 3 | アプリの配置（画面とサーバーをEC2に置く） | ブラウザからパブリックIPで画面を開き、タスクを保存できる | 確認済み（API・ブラウザでの操作を確認。確認後に destroy 済み） |
 
 ### 段2のRDS
 
