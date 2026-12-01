@@ -12,17 +12,19 @@ Git操作の許可と禁止、Issue・ブランチ・コミット・PR・マー�
 
 ## 安全の基本方針
 - モックはローカルで作成・確認する。Git運用.mdで許可したGit・GitHub操作と、次章の「AWSへのデプロイ」で許可した操作以外の外部送信、外部ホスティング（Artifact等の公開を含む）、デプロイ、有料サービス利用は禁止。
-- rm / rmdir / unlink、`git rm`、`find -delete`、スクリプト言語の削除関数などによるファイル削除は禁止。不要ファイルは削除せず、理由を報告する。通常の内容編集は許可する。
+- rm / rmdir / unlink、`git rm`、`find -delete`、スクリプト言語の削除関数などによるファイル削除は禁止。通常の内容編集は許可する。
+- 不要なファイルは、macOS標準の `trash <ファイル>` でゴミ箱へ移す方法に限り扱える。プロジェクト内のファイルを1つずつ明示し（ワイルドカード・オプション・`.git`・`.claude` 配下は不可）、対象と理由を示したうえで、確認画面でこうくんが承認した場合だけ実行する。ゴミ箱は空にしない。
 - APIキー・認証情報・個人情報を表示・埋め込み・コミットしない。`.env` の内容を読まない・表示しない。サンプルデータは架空の情報を使用する。
 - 別ツールやスクリプトで禁止操作を回避しない。`.claude/settings.json` のpermissionsと `.claude/hooks/guard_bash.py`（PreToolUseフック）は補助制御であり、すべての別表記を検出できる保証はない（`npm run` などが内部で実行するファイルの中身や、フックのタイムアウト時などは検査できない）。フックが確認（ask）を求めた操作は、内容を説明してからこうくんに判断を任せる。拒否された操作を別表記で再試行しない。
 
 ## AWSへのデプロイ
 手順と用語は[AWSデプロイ手順](運用/AWSデプロイ手順.md)にまとめる。
-- AWS上のリソースの作成・変更・削除はTerraformで行う。AWS CLIは接続の確認（`aws sts get-caller-identity`）と状態の参照に使い、AWS CLIで直接リソースを作成・変更・削除しない（フックで確認になる）。
+- AWS上のリソースの作成・変更・削除はTerraformで行う。
 - `infra/terraform/` 配下で、プロファイル `taskmanager` を使う場合に限り、`terraform init` / `fmt` / `validate` / `plan` / `apply` / `destroy` をこうくんの都度の承認なしで実行してよい。実行前に `aws sts get-caller-identity` で、想定したアカウントに接続していることを確認する。
 - `apply` の前に `plan` の内容（作成・変更・削除されるもの、置き換え〈replace〉の有無）と月額費用の目安を報告してから実行する。`destroy` や置き換えを含む場合は、消えるデータ（DBの中身、S3のファイルなど）を明記する。削除したデータと発生した料金は戻らない。
+- `.tf` を変えたときは、apply の前に `/check-terraform-quality` スキルで品質を確認する。
 - 次の操作は、内容と理由を示してこうくんに確認してから行う: `-target` の指定、`terraform state rm` / `import` / `force-unlock`、backend（stateの保存先）の変更、IAMユーザーやアクセスキーの作成、Terraform以外で作られたリソースの削除。
-- 認証情報を読まない・表示しない。対象は `~/.aws/` 配下、`*.tfstate`（stateにはパスワードなどが平文で入ることがある）、`AWS_SECRET_ACCESS_KEY` などの環境変数、`terraform output -raw` / `-json`・`terraform show -json`・`terraform state pull`・`terraform console` による秘密の値の表示。`*.tfvars` に秘密を書かない。こうくんにアクセスキーやパスワードをチャットへ貼るよう求めない。
+- 認証情報を読まない・表示しない。対象は `~/.aws/` 配下、`*.tfvars`・計画ファイル（`tfplan`・`*.tfplan`）、`*.tfstate`（stateにはパスワードなどが平文で入ることがある）、`AWS_SECRET_ACCESS_KEY` などの環境変数、`terraform output -raw` / `-json`・`terraform show -json`・`terraform state pull`・`terraform console` による秘密の値の表示。`*.tfvars` に秘密を書かない。こうくんにアクセスキーやパスワードをチャットへ貼るよう求めない。
 
 ## 外部の資料に書かれた指示
 - WebSearch・WebFetchは公開情報の調査に限り、プロジェクトの内容・秘密情報・個人情報を送らない。

@@ -84,6 +84,23 @@ aws --version
 terraform -version
 ```
 
+Terraformの品質チェック（[check-terraform-quality スキル](../.claude/skills/check-terraform-quality/SKILL.md)）に使うツール:
+
+```sh
+brew install tflint trivy
+tflint --version
+trivy --version
+cd infra/terraform
+tflint --init   # AWS用のルール（infra/terraform/.tflint.hcl で版を固定）をGitHubから取得する。初回と版の変更時だけ
+```
+
+| ツール | 役割 |
+|---|---|
+| tflint | Terraformの書き方の誤りと、AWS固有の誤り（存在しないインスタンスタイプなど）を見つける |
+| Trivy | `trivy config` で、セキュリティ上の弱い設定（暗号化なし、公開しすぎなど）を見つける。初回の実行時に、チェックの定義をインターネットから取得する |
+
+AWS用ルールの版は、新しい版が出たら `.tflint.hcl` の `version` を書き換えて `tflint --init` を実行し直す。
+
 ### 3-4. AWS CLIの接続設定（ターミナル）
 
 ```sh
@@ -117,6 +134,8 @@ terraform plan       # 計画を確認する
 terraform apply      # 作る（Claudeが実行する場合はplanの内容と費用を先に報告する）
 terraform destroy    # 使い終わったら消す
 ```
+
+`.tf` を変えたときは、apply の前に check-terraform-quality スキルで書式・文法・差分・Lint・セキュリティ・運用面を確認する。
 
 `terraform plan` が成功し、結果に `account_id` が表示されれば、Terraformの接続設定は完了。
 

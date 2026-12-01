@@ -5,7 +5,7 @@ variable "region" {
 }
 
 variable "profile" {
-  description = "aws configure sso で作成したプロファイル名"
+  description = "aws configure --profile で作成したプロファイル名（アクセスキーで接続する）"
   type        = string
   default     = "taskmanager"
 }

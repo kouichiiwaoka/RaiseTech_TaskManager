@@ -1,6 +1,6 @@
 # セキュリティグループ（EC2の通信の許可リスト）。
 # 受信: HTTP(80)を、こうくんのPC（Wi-FiのグローバルIP）からだけ受け付ける。
-#   画面はnginxが80番で返し、/api はサーバー内の8080（Spring Boot）へ転送する予定のため、8080・5173は開けない。
+#   画面はnginxが80番で返し、/api はサーバー内の8080（Spring Boot）へ転送するため、8080・5173は開けない。
 #   SSH(22)は開けず、接続はSession Managerで行う。
 # 送信: すべて許可（OSの更新、Session Managerの通信に必要）。
 
@@ -21,6 +21,8 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
   cidr_ipv4         = var.allowed_cidr
 }
 
+# 受け入れ: OSの更新・Session Manager・Secrets Managerへの通信に必要。宛先を絞るVPCエンドポイントは費用がかかるため使わない
+#trivy:ignore:AWS-0104
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.app.id
   description       = "All outbound"
