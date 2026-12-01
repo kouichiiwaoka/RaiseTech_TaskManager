@@ -220,6 +220,17 @@ bash scripts/deploy/deploy.sh
 - 接続先の確認には `~/.ssh/taskmanager_known_hosts` を使う。宛先はインスタンスIDなので、EC2を作り直しても古い行と衝突しない（古い行は残っていてよい）。
 - `dist/` は前回のファイルを消さずに上書きするため、古いファイルが残る（動作に影響はない）。
 
+配置後の確認・再起動は `scripts/ops/ec2-ops.sh` で行う（Macで、リポジトリのルートから。Session Manager の send-command を使う）。
+
+```sh
+bash scripts/ops/ec2-ops.sh status        # サービス・ポート・health（DB接続を含む）・cloud-init・メモリ/ディスク
+bash scripts/ops/ec2-ops.sh logs          # バックエンドのログ末尾100行とnginxのエラーログ末尾20行
+bash scripts/ops/ec2-ops.sh restart       # バックエンドを再起動し、起動を待ってから status と同じ確認をする
+```
+
+- 引数はサブコマンド1つだけ受け付ける。EC2で実行する内容はスクリプト内の固定文で、DBのパスワードは扱わない。実行内容と出力は SSM のコマンド履歴に残り、ログにはアクセス元のIPやURLが含まれる。
+- 接続中のアカウントが state と一致しない場合や、Session Manager で接続できない場合は何もせずに止まる。
+
 サーバーに入って操作するときは、Session Managerを使う。
 
 ```sh

@@ -301,7 +301,8 @@ class Checker:
                 body = read_script(scripts[0]) if scripts else None
                 if body is not None:
                     self.inspect_file(lambda c: c.check_command(body, depth + 1))  # 既存のスクリプトファイルは中身も検査する
-                if not (scripts and re.match(r"^(\./)?scripts/[\w.-]+\.sh$", scripts[0])):
+                # scripts/ 直下と、EC2の確認・再起動用の scripts/ops/ec2-ops.sh（完全一致）は確認なしで実行できる
+                if not (scripts and re.match(r"^(\./)?scripts/([\w.-]+|ops/ec2-ops)\.sh$", scripts[0])):
                     self.ask("シェルへの標準入力・スクリプト実行は内容を検査できないため確認が必要")
             return
         if cmd == "eval":
