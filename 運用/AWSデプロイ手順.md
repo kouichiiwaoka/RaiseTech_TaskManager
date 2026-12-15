@@ -217,6 +217,8 @@ bash scripts/deploy/deploy.sh
 ```
 
 - backendのテストはローカルのDBが必要なため、配置の前に別途実行する。
+- コミット済みのコードだけを配置する。`backend`・`frontend`・`scripts`・`infra/terraform`・`.gitattributes` に未コミットの変更（ステージ済み・未追跡を含む）がある場合や、`frontend`・`backend` にGit管理外の `.env` 系ファイル（Viteがビルド時に読む）がある場合は、ビルドの前に止まる。ビルド後にも同じ確認をする。作業ブランチのコミットも配置できるが、pushしていない場合は注意を表示する。
+- 配置したコミットID・ブランチ・日時（UTC）は、EC2の `/opt/taskmanager/deployed.txt` に記録する。記録に失敗しても配置は完了しており、注意を表示する。
 - 接続先の確認には `~/.ssh/taskmanager_known_hosts` を使う。宛先はインスタンスIDなので、EC2を作り直しても古い行と衝突しない（古い行は残っていてよい）。
 - `dist/` は前回のファイルを消さずに上書きするため、古いファイルが残る（動作に影響はない）。
 

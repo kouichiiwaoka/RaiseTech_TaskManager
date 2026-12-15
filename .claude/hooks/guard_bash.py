@@ -301,8 +301,13 @@ class Checker:
                 body = read_script(scripts[0]) if scripts else None
                 if body is not None:
                     self.inspect_file(lambda c: c.check_command(body, depth + 1))  # 既存のスクリプトファイルは中身も検査する
-                # scripts/ 直下と、EC2の確認・再起動用の scripts/ops/ec2-ops.sh（完全一致）は確認なしで実行できる
-                if not (scripts and re.match(r"^(\./)?scripts/([\w.-]+|ops/ec2-ops)\.sh$", scripts[0])):
+                # scripts/ 直下と、EC2の確認・再起動用の scripts/ops/ec2-ops.sh（完全一致）は確認なしで実行できる。
+                # 配置用の scripts/deploy/deploy.sh は引数なしの場合だけ確認なしにする（`-x` などのオプションも引数に数える）
+                allowed = scripts and (
+                    re.match(r"^(\./)?scripts/([\w.-]+|ops/ec2-ops)\.sh$", scripts[0])
+                    or (len(args) == 1 and re.match(r"^(\./)?scripts/deploy/deploy\.sh$", scripts[0]))
+                )
+                if not allowed:
                     self.ask("シェルへの標準入力・スクリプト実行は内容を検査できないため確認が必要")
             return
         if cmd == "eval":
