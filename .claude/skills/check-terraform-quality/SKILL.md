@@ -36,13 +36,13 @@ description: RaiseTech_TaskManagerのinfra/terraform/、またはEC2へ渡すscr
 （⑥費用の自動試算〈Infracost〉は外部への登録が必要なため対象外。費用は手順書の目安で報告する。）
 
 - destroy 済みの環境では、③は全件が作成になる。この場合の合格基準は、エラーなし・変更0・削除0・置き換え0で、作成の件数と、それがtfの定義と一致していることとする。
-- ③は `~/.ssh/taskmanager_ec2.pub` が必要。無い場合は失敗理由を報告し、鍵を作るかはこうくんに任せる。
-- `tflint --init` と Trivy の初回実行（チェック定義の取得）は、インターネットからのダウンロードを伴う。実行前に、何を取りに行くかをこうくんに伝える。
+- ③は `~/.ssh/taskmanager_ec2.pub` が必要。無い場合は失敗理由を報告し、鍵を作るかはオーナーに任せる。
+- `tflint --init` と Trivy の初回実行（チェック定義の取得）は、インターネットからのダウンロードを伴う。実行前に、何を取りに行くかをオーナーに伝える。
 - `apply` は本スキルの範囲外。CLAUDE.md の手順（planの内容と月額費用の報告）に従う。
 
 ## 指摘の採否の記録
 
-1件ずつ「直す」「受け入れる」「保留」のどれかに決める。.tf を直すか、ignore を書くかは、こうくんに相談してから行う。
+1件ずつ「直す」「受け入れる」「保留」のどれかに決める。.tf を直すか、ignore を書くかは、オーナーに相談してから行う。
 
 - 直す: 修正後に①〜⑤を再実行し、指摘が消えたことを確認する。
 - 恒久的に受け入れる（例: 学習用のため削除保護を付けない）: 該当リソースのすぐ上に、理由を1行書いたうえで `# trivy:ignore:<ID>` または `# tflint-ignore: <ルール名>` を書く。コードの中に理由を残し、次回の実行で同じ指摘を繰り返し判断しないようにする。
@@ -54,7 +54,7 @@ description: RaiseTech_TaskManagerのinfra/terraform/、またはEC2へ渡すscr
 |---|---|
 | 秘密情報 | `.tf`・コメント・`output` に、パスワード・キー・個人のIPアドレスが書かれていない。`output` は値ではなくIDやARNを出す。tfvars は開かない（フックで禁止）。`variables.tf` の変数のうち tfvars で値を渡すもの（既定値のないもの）が、パスワードやキーでないことを確認する |
 | Git管理外 | `git check-ignore -v terraform.tfvars terraform.tfstate tfplan .terraform` で、すべて除外されている。`git status` に state・tfvars・計画ファイルが出ない |
-| 残った計画ファイル | `tfplan` などの計画ファイルが残っていないか `ls` で確認する。残っていれば報告する（ゴミ箱へ移すかはこうくんの判断） |
+| 残った計画ファイル | `tfplan` などの計画ファイルが残っていないか `ls` で確認する。残っていれば報告する（ゴミ箱へ移すかはオーナーの判断） |
 | 作り直しの影響 | `lifecycle`（`ignore_changes`・`prevent_destroy`）が意図通りか。名前の固定（RDSの `identifier`）・`aws_key_pair`・`user_data` など、変えると作り直しや停止になる属性を今回変えていないか |
 | データの保全 | RDSの `skip_final_snapshot`・`deletion_protection`・`backup_retention_period` と、destroy で消えるデータを手順書の記載と照合する |
 | タグ | `providers.tf` の `default_tags`（`Project`・`ManagedBy = "terraform"`）が残っている（リソースごとにタグを求めない） |
@@ -63,7 +63,7 @@ description: RaiseTech_TaskManagerのinfra/terraform/、またはEC2へ渡すscr
 
 ## ⑧ apply後の実機確認
 
-費用がかかるため、apply したとき（またはこうくんが指示したとき）だけ行う。destroy 済みで行わない場合は「未実施（理由）」と報告する。手順と細かい確認は手順書の5章に従う。
+費用がかかるため、apply したとき（またはオーナーが指示したとき）だけ行う。destroy 済みで行わない場合は「未実施（理由）」と報告する。手順と細かい確認は手順書の5章に従う。
 
 | 項目 | 確認方法 |
 |---|---|
@@ -72,7 +72,7 @@ description: RaiseTech_TaskManagerのinfra/terraform/、またはEC2へ渡すscr
 | cloud-init | EC2の `/var/log/cloud-init-output.log` にエラーがなく、nginx・Java が入っている |
 | サービス | 配置後に nginx とバックエンドの systemd が active |
 | 疎通 | ブラウザ（許可したIPから）で画面が開き、タスクを保存できる。RDSへはEC2からだけ接続できる |
-| 後片付け | 使い終わったら `terraform destroy` を実行するか、残す理由と費用をこうくんに伝える |
+| 後片付け | 使い終わったら `terraform destroy` を実行するか、残す理由と費用をオーナーに伝える |
 
 ## 報告の形式
 
@@ -89,4 +89,4 @@ Issue・PR と作業報告に、次を残す。
 | 発見経路（tflint/Trivy/チェックリスト等） | ID・ルール | 重要度 | 対象（ファイル:行、リソース） | 内容 | 採否と理由 |
 |---|---|---|---|---|---|
 
-4. 未実施・未確認とその理由、こうくんに判断してほしいこと
+4. 未実施・未確認とその理由、オーナーに判断してほしいこと

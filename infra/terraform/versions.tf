@@ -11,5 +11,5 @@ terraform {
   }
 
   # state は当面ローカル（terraform.tfstate、Git管理外）に保存する。消すとTerraformで管理できなくなる。
-  # S3 への保存（backend "s3"）への切り替えは、こうくんに確認してから行う。
+  # S3 への保存（backend "s3"）への切り替えは、オーナーに確認してから行う。
 }

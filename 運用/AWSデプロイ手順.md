@@ -55,7 +55,7 @@ IaCの代表的なツール。`.tf` ファイルに「欲しい状態」を書�
 
 planの記号の読み方: `+` 作成、`~` 変更、`-` 削除、`-/+` 置き換え（いったん削除して作り直す。DBなら中身が消える）。
 
-**state**: Terraformは自分が作った物を `terraform.tfstate` に記録する。中にパスワードなどが平文で入ることがあるため、**Gitにコミットしない・表示しない**（`.gitignore` で除外済み）。当面はMac上（`infra/terraform/` 配下）に保存する。このファイルが消えると、作った物をTerraformで管理・削除できなくなるため消さない。S3への保存への切り替えは、こうくんに確認してから行う。
+**state**: Terraformは自分が作った物を `terraform.tfstate` に記録する。中にパスワードなどが平文で入ることがあるため、**Gitにコミットしない・表示しない**（`.gitignore` で除外済み）。当面はMac上（`infra/terraform/` 配下）に保存する。このファイルが消えると、作った物をTerraformで管理・削除できなくなるため消さない。S3への保存への切り替えは、オーナーに確認してから行う。
 
 ## 3. 認証の設定（初回のみ）
 
@@ -207,7 +207,7 @@ Macでビルドし、SSHをSession Managerの中に通してscpでEC2へ送る�
 
 初めて使う前の準備（Macで1回だけ）:
 
-- `brew install --cask session-manager-plugin`（Macのパスワードを聞かれるため、こうくんがターミナルで実行する）
+- `brew install --cask session-manager-plugin`（Macのパスワードを聞かれるため、オーナーがターミナルで実行する）
 - SSHの鍵 `~/.ssh/taskmanager_ec2` を作る（`ssh-keygen -t ed25519 -f ~/.ssh/taskmanager_ec2`）。公開鍵はTerraformがEC2に登録するため、plan・applyするMacにこのファイルが必要。鍵を変えるとEC2は作り直しになる。
 
 配置する（EC2の作り直し後も同じ。cloud-initの完了を待ってから送る）:
@@ -238,7 +238,7 @@ terraform output instance_id                                    # 接続先の�
 aws ssm describe-instance-information --profile taskmanager     # PingStatusがOnlineなら接続できる状態
 ```
 
-実際に接続するには、マネジメントコンソールのEC2画面の「接続」→「Session Manager」を使う。ターミナルから接続する `aws ssm start-session` は、Session Manager pluginの追加インストールが必要で、参照だけの操作ではないため、Claudeは実行前にこうくんへ確認する。
+実際に接続するには、マネジメントコンソールのEC2画面の「接続」→「Session Manager」を使う。ターミナルから接続する `aws ssm start-session` は、Session Manager pluginの追加インストールが必要で、参照だけの操作ではないため、Claudeは実行前にオーナーへ確認する。
 
 費用の目安（東京・無料枠なし・24時間起動）: t3.micro 約10ドル、ディスク8GB 約0.8ドル、パブリックIPv4 約3.6ドルで、月 約14ドル（約2,100円）。停止中もディスクとIPの料金はかかるため、使わない期間は `terraform destroy` で消す。CPUを使い続けたときの追加料金を防ぐため、CPUクレジットは `standard` にしている。
 

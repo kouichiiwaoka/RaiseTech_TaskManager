@@ -34,7 +34,7 @@
         </mxCell>
 
         <!-- 利用者 -->
-        <mxCell id="mac" value="こうくんのMac&lt;br&gt;（ブラウザ・ターミナル）" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.client;" vertex="1" parent="1">
+        <mxCell id="mac" value="オーナーのMac&lt;br&gt;（ブラウザ・ターミナル）" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.client;" vertex="1" parent="1">
           <mxGeometry x="40" y="190" width="78" height="76" as="geometry" />
         </mxCell>
 
