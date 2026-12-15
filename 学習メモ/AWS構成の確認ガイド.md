@@ -16,7 +16,7 @@ Terraformのファイルは[infra/terraform/](../infra/terraform/)にありま�
 
 ```text
 インターネット
-   │  こうくんのPC（許可した1つのIP）からの HTTP 80 だけ通す
+   │  オーナーのPC（許可した1つのIP）からの HTTP 80 だけ通す
    ▼
 インターネットゲートウェイ（VPCの出入口）
    │

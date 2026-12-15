@@ -23,7 +23,7 @@ variable "instance_type" {
 }
 
 variable "allowed_cidr" {
-  description = "HTTP(80)を許可する接続元。こうくんのWi-FiのグローバルIPを x.x.x.x/32 の形で terraform.tfvars に書く（Gitに入れない）"
+  description = "HTTP(80)を許可する接続元。オーナーのWi-FiのグローバルIPを x.x.x.x/32 の形で terraform.tfvars に書く（Gitに入れない）"
   type        = string
 
   validation {
