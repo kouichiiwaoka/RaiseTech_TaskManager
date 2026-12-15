@@ -23,7 +23,7 @@ Git操作の許可と禁止、Issue・ブランチ・コミット・PR・マー�
 - `infra/terraform/` 配下で、プロファイル `taskmanager` を使う場合に限り、`terraform init` / `fmt` / `validate` / `plan` / `apply` / `destroy` をオーナーの都度の承認なしで実行してよい。実行前に `aws sts get-caller-identity` で、想定したアカウントに接続していることを確認する。
 - `apply` の前に `plan` の内容（作成・変更・削除されるもの、置き換え〈replace〉の有無）と月額費用の目安を報告してから実行する。`destroy` や置き換えを含む場合は、消えるデータ（DBの中身、S3のファイルなど）を明記する。削除したデータと発生した料金は戻らない。
 - `.tf` を変えたときは、apply の前に `/check-terraform-quality` スキルで品質を確認する。
-- EC2の確認・再起動は `bash scripts/ops/ec2-ops.sh <status|logs|restart>` で行い、オーナーの都度の承認なしで実行してよい（中で `aws ssm send-command` を使う例外）。アプリの配置は `bash scripts/deploy/deploy.sh` で行い、実行時は確認になる。それ以外の `aws ssm send-command` は確認になる。`ec2-ops.sh` 自体の変更は、内容を示してオーナーに確認してから行う。
+- EC2の確認・再起動は `bash scripts/ops/ec2-ops.sh <status|logs|restart>` で行い、オーナーの都度の承認なしで実行してよい（中で `aws ssm send-command` を使う例外）。アプリの配置は `bash scripts/deploy/deploy.sh`（引数なし）で行い、オーナーの都度の承認なしで実行してよい。deploy.sh は未コミットの変更（Git管理外の `.env` 系を含む）があれば止まる。それ以外の `aws ssm send-command` は確認になる。`ec2-ops.sh`・`deploy.sh` 自体の変更は、内容を示してオーナーに確認してから行う。
 - 次の操作は、内容と理由を示してオーナーに確認してから行う: `-target` の指定、`terraform state rm` / `import` / `force-unlock`、backend（stateの保存先）の変更、IAMユーザーやアクセスキーの作成、Terraform以外で作られたリソースの削除。
 - 認証情報を読まない・表示しない。対象は `~/.aws/` 配下、`*.tfvars`・計画ファイル（`tfplan`・`*.tfplan`）、`*.tfstate`（stateにはパスワードなどが平文で入ることがある）、`AWS_SECRET_ACCESS_KEY` などの環境変数、`terraform output -raw` / `-json`・`terraform show -json`・`terraform state pull`・`terraform console` による秘密の値の表示。`*.tfvars` に秘密を書かない。オーナーにアクセスキーやパスワードをチャットへ貼るよう求めない。
 

@@ -74,6 +74,7 @@
       "Bash(bash scripts/ops/ec2-ops.sh status)",
       "Bash(bash scripts/ops/ec2-ops.sh logs)",
       "Bash(bash scripts/ops/ec2-ops.sh restart)",
+      "Bash(bash scripts/deploy/deploy.sh)",
       "Bash(terraform output public_ip)",
       "Bash(terraform output db_endpoint)",
       "Bash(terraform output instance_id)",
